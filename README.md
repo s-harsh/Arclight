@@ -1,6 +1,8 @@
-# ArchitectAI — MVP Slice
+# Arclight
 
-An AI-powered system design interview platform. This is the thin end-to-end vertical slice: log in, get an AI-generated system design prompt, draw an architecture on a whiteboard, get AI follow-up questions grounded in what you drew, answer them, and get a basic AI-generated score with feedback.
+AI-Powered System Design Interview Platform for Modern Backend Engineers
+
+This is the thin end-to-end vertical slice: log in, get an AI-generated system design prompt, draw an architecture on a whiteboard, get AI follow-up questions grounded in what you drew, answer them, and get a basic AI-generated score with feedback.
 
 See `docs/` (not yet created) or the original plan for the full multi-phase vision (RAG, anti-cheat, Kubernetes, multi-region, etc.) — none of that is built yet by design.
 
