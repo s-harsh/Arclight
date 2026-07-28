@@ -1,0 +1,34 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: interview-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/architectai}
+    username: ${SPRING_DATASOURCE_USERNAME:architectai}
+    password: ${SPRING_DATASOURCE_PASSWORD:architectai}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        default_schema: interview
+  flyway:
+    schemas: interview
+    default-schema: interview
+    create-schemas: true
+    locations: classpath:db/migration
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-please-32bytes-min}
+  ai-service:
+    base-url: ${AI_SERVICE_URI:http://localhost:8083}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
