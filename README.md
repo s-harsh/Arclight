@@ -4,7 +4,14 @@ AI-Powered System Design Interview Platform for Modern Backend Engineers
 
 This is the thin end-to-end vertical slice: log in, get an AI-generated system design prompt, draw an architecture on a whiteboard, get AI follow-up questions grounded in what you drew, answer them, and get a basic AI-generated score with feedback.
 
-See `docs/` (not yet created) or the original plan for the full multi-phase vision (RAG, anti-cheat, Kubernetes, multi-region, etc.) — none of that is built yet by design.
+The full multi-phase vision (RAG, anti-cheat, Kubernetes, multi-region, enterprise portal, etc.) is intentionally **not** built yet — see [`ROADMAP.md`](ROADMAP.md) for why and what's next.
+
+## Documentation
+
+- [`docs/architecture/overview.md`](docs/architecture/overview.md) — component diagram + why it's shaped this way
+- [`docs/architecture/interview-flow.md`](docs/architecture/interview-flow.md) — sequence diagram of the candidate journey
+- [`docs/adr/`](docs/adr/) — Architecture Decision Records for the non-obvious calls (why 4 services not 20, why shared Postgres, why stateless JWT, why Claude via Spring AI)
+- [`ROADMAP.md`](ROADMAP.md) — phased plan for everything not built yet
 
 ## Architecture
 
