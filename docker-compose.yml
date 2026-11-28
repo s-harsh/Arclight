@@ -23,8 +23,6 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-architectai}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
-    ports:
-      - "8081:8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -34,8 +32,7 @@ services:
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5}
-    ports:
-      - "8083:8083"
+      JWT_SECRET: ${JWT_SECRET}
 
   interview-service:
     build: ./backend/interview-service
@@ -45,8 +42,6 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-architectai}
       JWT_SECRET: ${JWT_SECRET}
       AI_SERVICE_URI: http://ai-service:8083
-    ports:
-      - "8082:8082"
     depends_on:
       postgres:
         condition: service_healthy
@@ -59,12 +54,14 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       IDENTITY_SERVICE_URI: http://identity-service:8081
       INTERVIEW_SERVICE_URI: http://interview-service:8082
+      AI_SERVICE_URI: http://ai-service:8083
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
     ports:
       - "8080:8080"
     depends_on:
       - identity-service
       - interview-service
+      - ai-service
 
   frontend:
     build:

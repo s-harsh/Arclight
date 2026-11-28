@@ -42,7 +42,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         .parseSignedClaims(token)
                         .getPayload();
                 String userId = claims.getSubject();
-                var auth = new UsernamePasswordAuthenticationToken(userId, null, List.of());
+                // Credentials carry the raw token (not just null) so downstream server-to-server
+                // calls (e.g. AiServiceClient -> ai-service) can forward it; ai-service validates
+                // JWTs with the same shared JWT_SECRET, so the original caller's token is valid there too.
+                var auth = new UsernamePasswordAuthenticationToken(userId, token, List.of());
                 SecurityContextHolder.getContext().setAuthentication(auth);
             } catch (JwtException | IllegalArgumentException ignored) {
                 SecurityContextHolder.clearContext();
