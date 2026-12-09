@@ -6,6 +6,12 @@ This is the thin end-to-end vertical slice: log in, get an AI-generated system d
 
 The full multi-phase vision (RAG, anti-cheat, Kubernetes, multi-region, enterprise portal, etc.) is intentionally **not** built yet — see [`ROADMAP.md`](ROADMAP.md) for why and what's next.
 
+## Screenshots
+
+| Login | Dashboard |
+|---|---|
+| ![Login](docs/screenshots/login.jpg) | ![Dashboard](docs/screenshots/dashboard.jpg) |
+
 ## Documentation
 
 - [`docs/architecture/overview.md`](docs/architecture/overview.md) — component diagram + why it's shaped this way
