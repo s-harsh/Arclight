@@ -14,7 +14,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RestClientException.class)
     public ResponseEntity<Object> handleAiServiceFailure(RestClientException ex) {
-        return problem(HttpStatus.BAD_GATEWAY, "The AI service is unavailable or misconfigured: " + ex.getMessage());
+        // Deliberately not 502/504: those are treated as "origin down" by CDNs/tunnels
+        // (e.g. Cloudflare replaces them with its own generic error page), which hides
+        // this perfectly good error message from the client. 503 passes through untouched.
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "The AI service is unavailable or misconfigured: " + ex.getMessage());
     }
 
     @ExceptionHandler(InterviewNotFoundException.class)
