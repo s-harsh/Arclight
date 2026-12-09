@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getToken, clearToken } from '@/lib/auth';
 import { listInterviews, startInterview, type InterviewSummary } from '@/lib/api';
+import ApiKeyPanel from '@/components/ApiKeyPanel';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -48,6 +49,8 @@ export default function DashboardPage() {
           Log out
         </button>
       </div>
+
+      <ApiKeyPanel />
 
       {error && <p className="mb-4 rounded bg-red-950 px-3 py-2 text-sm text-red-300">{error}</p>}
 

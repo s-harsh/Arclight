@@ -18,7 +18,7 @@ class InterviewAiServiceScoreParsingTest {
     }
 
     private final InterviewAiService service =
-            new InterviewAiService(stubBuilder(), new ObjectMapper());
+            new InterviewAiService(stubBuilder(), new ObjectMapper(), "claude-sonnet-5", 0.4, 1024);
 
     @Test
     void parsesWellFormedJsonResponse() {

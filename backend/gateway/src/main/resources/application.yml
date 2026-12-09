@@ -11,6 +11,9 @@ spring:
           '[/**]':
             allowedOrigins: ${FRONTEND_ORIGIN:http://localhost:3000}
             allowedMethods: [GET, POST, PUT, DELETE, OPTIONS]
+            # "*" already covers the bring-your-own-key header (X-Anthropic-Api-Key) the
+            # frontend attaches to interview-creating calls — no change needed here for it
+            # to pass CORS preflight.
             allowedHeaders: "*"
             allowCredentials: true
       routes:
@@ -23,6 +26,10 @@ spring:
           predicates:
             - Path=/interviews/**
           filters:
+            # JwtAuthentication only validates the Authorization header and calls
+            # chain.filter(exchange) — it does not rewrite the request, so Spring Cloud
+            # Gateway's default NettyRoutingFilter forwards every other incoming header
+            # (including X-Anthropic-Api-Key) through to interview-service untouched.
             - JwtAuthentication
         - id: ai-service
           uri: ${AI_SERVICE_URI:http://localhost:8083}

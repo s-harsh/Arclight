@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Instant;
 import java.util.Map;
@@ -17,7 +18,20 @@ public class GlobalExceptionHandler {
         // Deliberately not 502/504: those are treated as "origin down" by CDNs/tunnels
         // (e.g. Cloudflare replaces them with its own generic error page), which hides
         // this perfectly good error message from the client. 503 passes through untouched.
-        return problem(HttpStatus.SERVICE_UNAVAILABLE, "The AI service is unavailable or misconfigured: " + ex.getMessage());
+        //
+        // When ai-service responded with an HTTP error (rather than a connection failure),
+        // relay its response body too — that's where ai-service's own GlobalExceptionHandler
+        // puts the real Anthropic-level detail (e.g. "authentication_error: invalid x-api-key")
+        // so a bring-your-own-key user can tell their key was actually used and rejected,
+        // instead of seeing the same generic message as a fully unconfigured server.
+        String detail = ex.getMessage();
+        if (ex instanceof RestClientResponseException responseException) {
+            String body = responseException.getResponseBodyAsString();
+            if (body != null && !body.isBlank()) {
+                detail = responseException.getStatusCode() + " - " + body;
+            }
+        }
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "The AI service is unavailable or misconfigured: " + detail);
     }
 
     @ExceptionHandler(InterviewNotFoundException.class)

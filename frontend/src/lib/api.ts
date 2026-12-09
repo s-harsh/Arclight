@@ -1,4 +1,5 @@
 import { getToken } from './auth';
+import { anthropicKeyHeader } from './anthropicKey';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
 
@@ -105,8 +106,11 @@ export interface InterviewDetail extends InterviewSummary {
   feedback: string | null;
 }
 
+// These three calls are the ones that trigger ai-service calls (prompt generation, the
+// follow-up question, and final scoring), so they're the ones that carry the visitor's
+// bring-your-own Anthropic key, if one is set. sendAnswer never reaches ai-service.
 export function startInterview(): Promise<StartInterviewResponse> {
-  return request('/interviews', { method: 'POST' });
+  return request('/interviews', { method: 'POST', headers: anthropicKeyHeader() });
 }
 
 export function sendSnapshot(
@@ -118,6 +122,7 @@ export function sendSnapshot(
 ): Promise<SnapshotResponse> {
   return request(`/interviews/${interviewId}/snapshot`, {
     method: 'POST',
+    headers: anthropicKeyHeader(),
     body: JSON.stringify({ excalidrawElements, shapes, connections, note }),
   });
 }
@@ -130,7 +135,7 @@ export function sendAnswer(interviewId: string, answerText: string): Promise<voi
 }
 
 export function finishInterview(interviewId: string): Promise<FinishInterviewResponse> {
-  return request(`/interviews/${interviewId}/finish`, { method: 'POST' });
+  return request(`/interviews/${interviewId}/finish`, { method: 'POST', headers: anthropicKeyHeader() });
 }
 
 export function listInterviews(): Promise<InterviewSummary[]> {

@@ -6,7 +6,11 @@ import com.architectai.ai.dto.ScoreRequest;
 import com.architectai.ai.dto.ScoreResponse;
 import com.architectai.ai.dto.TranscriptEntry;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.ai.anthropic.AnthropicChatModel;
+import org.springframework.ai.anthropic.AnthropicChatOptions;
+import org.springframework.ai.anthropic.api.AnthropicApi;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -18,15 +22,59 @@ public class InterviewAiService {
     private static final List<String> SCORE_DIMENSIONS =
             List.of("scalability", "security", "availability", "reliability");
 
-    private final ChatClient chatClient;
+    // Bring-your-own-key: when a caller supplies their own Anthropic API key (forwarded
+    // from interview-service via the X-Anthropic-Api-Key header, see docs/adr/0006-*),
+    // we must NOT reuse the autoconfigured singleton ChatClient — that bean is permanently
+    // bound to this server's own ANTHROPIC_API_KEY at startup and Spring AI has no supported
+    // way to override the key per-call. Instead we build a throwaway AnthropicApi/ChatModel/
+    // ChatClient for that single request, using the same model/temperature/max-tokens the
+    // server is configured with. The key is never logged, never persisted, and the throwaway
+    // objects are discarded after the request completes.
+    private final ChatClient defaultChatClient;
     private final ObjectMapper objectMapper;
+    private final String defaultModel;
+    private final Double defaultTemperature;
+    private final Integer defaultMaxTokens;
 
-    public InterviewAiService(ChatClient.Builder chatClientBuilder, ObjectMapper objectMapper) {
-        this.chatClient = chatClientBuilder.build();
+    public InterviewAiService(ChatClient.Builder chatClientBuilder,
+                               ObjectMapper objectMapper,
+                               @Value("${spring.ai.anthropic.chat.options.model}") String defaultModel,
+                               @Value("${spring.ai.anthropic.chat.options.temperature}") Double defaultTemperature,
+                               @Value("${spring.ai.anthropic.chat.options.max-tokens}") Integer defaultMaxTokens) {
+        this.defaultChatClient = chatClientBuilder.build();
         this.objectMapper = objectMapper;
+        this.defaultModel = defaultModel;
+        this.defaultTemperature = defaultTemperature;
+        this.defaultMaxTokens = defaultMaxTokens;
     }
 
-    public String generatePrompt(GeneratePromptRequest request) {
+    /**
+     * Resolves the ChatClient to use for one request. If the caller supplied their own
+     * Anthropic API key, a per-request ChatClient backed by that key is built and returned
+     * (never cached, never reused across requests). Otherwise falls back to the server's
+     * own autoconfigured ChatClient (backed by ANTHROPIC_API_KEY, if any) — preserving the
+     * existing "AI service is unavailable or misconfigured" behavior when neither is set.
+     */
+    private ChatClient resolveChatClient(String userSuppliedApiKey) {
+        if (userSuppliedApiKey == null || userSuppliedApiKey.isBlank()) {
+            return defaultChatClient;
+        }
+        AnthropicApi anthropicApi = AnthropicApi.builder()
+                .apiKey(userSuppliedApiKey)
+                .build();
+        AnthropicChatOptions options = AnthropicChatOptions.builder()
+                .model(defaultModel)
+                .temperature(defaultTemperature)
+                .maxTokens(defaultMaxTokens)
+                .build();
+        AnthropicChatModel chatModel = AnthropicChatModel.builder()
+                .anthropicApi(anthropicApi)
+                .defaultOptions(options)
+                .build();
+        return ChatClient.create(chatModel);
+    }
+
+    public String generatePrompt(GeneratePromptRequest request, String userSuppliedApiKey) {
         String difficulty = (request.difficulty() == null || request.difficulty().isBlank())
                 ? "medium"
                 : request.difficulty();
@@ -38,7 +86,7 @@ public class InterviewAiService {
                 """;
         String user = "Generate a %s-difficulty system design interview prompt.".formatted(difficulty);
 
-        return chatClient.prompt()
+        return resolveChatClient(userSuppliedApiKey).prompt()
                 .system(system)
                 .user(user)
                 .call()
@@ -46,7 +94,7 @@ public class InterviewAiService {
                 .trim();
     }
 
-    public String generateFollowUp(FollowUpRequest request) {
+    public String generateFollowUp(FollowUpRequest request, String userSuppliedApiKey) {
         String system = """
                 You are a rigorous system design interviewer, similar to a Google or Meta staff interviewer.
                 Given the candidate's prompt, prior Q&A, and a text summary of their current architecture diagram,
@@ -56,7 +104,7 @@ public class InterviewAiService {
                 """;
         String user = buildContext(request.prompt(), request.transcript(), request.diagramSummary());
 
-        return chatClient.prompt()
+        return resolveChatClient(userSuppliedApiKey).prompt()
                 .system(system)
                 .user(user)
                 .call()
@@ -64,7 +112,7 @@ public class InterviewAiService {
                 .trim();
     }
 
-    public ScoreResponse score(ScoreRequest request) {
+    public ScoreResponse score(ScoreRequest request, String userSuppliedApiKey) {
         String system = """
                 You are a senior staff engineer scoring a candidate's system design interview.
                 Score the candidate from 0-100 on each of: scalability, security, availability, reliability.
@@ -73,7 +121,7 @@ public class InterviewAiService {
                 """;
         String user = buildContext(request.prompt(), request.transcript(), request.diagramSummary());
 
-        String raw = chatClient.prompt()
+        String raw = resolveChatClient(userSuppliedApiKey).prompt()
                 .system(system)
                 .user(user)
                 .call()
