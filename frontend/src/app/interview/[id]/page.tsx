@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import { Bot, Camera, Clock, Flag, Send, User } from 'lucide-react';
 import ExcalidrawBoard from '@/components/ExcalidrawBoard';
 import { summarizeElements } from '@/lib/diagram';
 import { getToken } from '@/lib/auth';
@@ -12,6 +15,36 @@ import {
   sendSnapshot,
   type TranscriptMessage,
 } from '@/lib/api';
+import Button from '@/components/ui/Button';
+import Alert from '@/components/ui/Alert';
+import Skeleton from '@/components/ui/Skeleton';
+import { Boxes } from 'lucide-react';
+
+function Bubble({ message }: { message: TranscriptMessage }) {
+  const isQuestion = message.role === 'QUESTION';
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      className={`flex gap-2 ${isQuestion ? '' : 'flex-row-reverse'}`}
+    >
+      <div
+        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
+          isQuestion ? 'bg-brand-500/20 text-brand-300' : 'bg-slate-700 text-slate-300'
+        }`}
+      >
+        {isQuestion ? <Bot className="h-3.5 w-3.5" /> : <User className="h-3.5 w-3.5" />}
+      </div>
+      <div
+        className={`max-w-[85%] rounded-xl px-3 py-2 text-sm leading-relaxed ${
+          isQuestion ? 'bg-brand-950/70 text-brand-100' : 'bg-slate-800 text-slate-200'
+        }`}
+      >
+        {message.content}
+      </div>
+    </motion.div>
+  );
+}
 
 export default function InterviewPage() {
   const router = useRouter();
@@ -29,6 +62,7 @@ export default function InterviewPage() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const elementsRef = useRef<readonly unknown[]>([]);
+  const transcriptEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!getToken()) {
@@ -56,6 +90,10 @@ export default function InterviewPage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [startedAt]);
+
+  useEffect(() => {
+    transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [transcript]);
 
   const handleElementsChange = useCallback((elements: readonly unknown[]) => {
     elementsRef.current = elements;
@@ -112,44 +150,44 @@ export default function InterviewPage() {
   const seconds = String(elapsedSeconds % 60).padStart(2, '0');
 
   return (
-    <main className="flex h-screen">
-      <div className="flex-1 border-r border-slate-800">
+    <main className="flex h-screen bg-slate-950">
+      <div className="relative flex-1 border-r border-slate-800">
+        <div className="absolute left-4 top-4 z-10 flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-400 backdrop-blur">
+          <Link href="/dashboard" className="flex items-center gap-1.5 hover:text-slate-200">
+            <Boxes className="h-3.5 w-3.5 text-brand-400" />
+            ArchitectAI
+          </Link>
+        </div>
         <ExcalidrawBoard onChange={handleElementsChange} />
       </div>
 
-      <aside className="flex w-96 flex-col gap-4 overflow-y-auto p-4">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500">Prompt</p>
-          <p className="font-medium">{prompt ?? 'Loading…'}</p>
+      <aside className="flex w-[26rem] flex-col gap-4 overflow-hidden p-4">
+        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-slate-500">Prompt</p>
+          {prompt ? (
+            <p className="text-sm font-medium leading-snug text-slate-100">{prompt}</p>
+          ) : (
+            <Skeleton className="h-5 w-full" />
+          )}
+          <div className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
+            <Clock className="h-3.5 w-3.5" />
+            {minutes}:{seconds} elapsed
+          </div>
         </div>
 
-        <div className="text-sm text-slate-400">
-          Elapsed: {minutes}:{seconds}
-        </div>
+        <Alert tone="error">{error}</Alert>
 
-        {error && <p className="rounded bg-red-950 px-3 py-2 text-sm text-red-300">{error}</p>}
-
-        <div className="flex-1 space-y-3 overflow-y-auto rounded-lg bg-slate-900 p-3">
+        <div className="flex-1 space-y-3 overflow-y-auto rounded-xl border border-slate-800 bg-slate-900/40 p-3">
           {transcript.length === 0 && (
-            <p className="text-sm text-slate-500">
-              Draw your initial architecture, then click &quot;Save snapshot &amp; get next question&quot; below.
+            <p className="px-1 text-sm leading-relaxed text-slate-500">
+              Draw your initial architecture on the whiteboard, then click &ldquo;Save snapshot &amp; get next
+              question&rdquo; below to start the conversation.
             </p>
           )}
           {transcript.map((message, idx) => (
-            <div
-              key={idx}
-              className={
-                message.role === 'QUESTION'
-                  ? 'rounded bg-indigo-950 px-3 py-2 text-sm'
-                  : 'ml-4 rounded bg-slate-800 px-3 py-2 text-sm'
-              }
-            >
-              <p className="mb-1 text-xs uppercase tracking-wide text-slate-500">
-                {message.role === 'QUESTION' ? 'Interviewer' : 'You'}
-              </p>
-              {message.content}
-            </div>
+            <Bubble key={idx} message={message} />
           ))}
+          <div ref={transcriptEndRef} />
         </div>
 
         {openQuestion && (
@@ -158,42 +196,35 @@ export default function InterviewPage() {
               value={answerText}
               onChange={(e) => setAnswerText(e.target.value)}
               placeholder="Type your answer…"
-              className="w-full rounded border border-slate-700 bg-slate-800 px-3 py-2 text-sm outline-none focus:border-indigo-500"
               rows={3}
+              className="w-full rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-2 text-sm text-slate-100 outline-none transition-colors placeholder:text-slate-500 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
             />
-            <button
-              onClick={handleAnswer}
-              disabled={busy || !answerText.trim()}
-              className="w-full rounded bg-indigo-600 py-2 text-sm font-medium hover:bg-indigo-500 disabled:opacity-50"
-            >
+            <Button onClick={handleAnswer} disabled={busy || !answerText.trim()} fullWidth>
+              <Send className="h-4 w-4" />
               Submit answer
-            </button>
+            </Button>
           </div>
         )}
 
-        <textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Optional note about your current diagram…"
-          className="w-full rounded border border-slate-700 bg-slate-800 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-          rows={2}
-        />
-
-        <button
-          onClick={handleSnapshot}
-          disabled={busy}
-          className="w-full rounded bg-slate-700 py-2 text-sm font-medium hover:bg-slate-600 disabled:opacity-50"
-        >
-          Save snapshot &amp; get next question
-        </button>
-
-        <button
-          onClick={handleFinish}
-          disabled={busy}
-          className="w-full rounded bg-emerald-700 py-2 text-sm font-medium hover:bg-emerald-600 disabled:opacity-50"
-        >
-          Finish interview
-        </button>
+        <div className="space-y-2 border-t border-slate-800 pt-3">
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Optional note about your current diagram…"
+            rows={2}
+            className="w-full rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-2 text-sm text-slate-100 outline-none transition-colors placeholder:text-slate-500 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+          />
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={handleSnapshot} loading={busy} fullWidth>
+              {!busy && <Camera className="h-4 w-4" />}
+              Save snapshot
+            </Button>
+            <Button variant="success" onClick={handleFinish} disabled={busy} fullWidth>
+              <Flag className="h-4 w-4" />
+              Finish
+            </Button>
+          </div>
+        </div>
       </aside>
     </main>
   );
